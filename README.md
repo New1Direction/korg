@@ -2,6 +2,8 @@
 
 **The local execution and recovery substrate for autonomous AI coding agents.**
 
+[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
+
 Thumper keeps pre-warmed sandbox workspace pools, mounts toolchains, symlinks warm package caches, holds persistent background LSP connections, and performs sub-second local compile-error healing. It's the layer that sits under [korgex](https://github.com/New1Direction/korgex) and turns "the model edited a file" into "the model edited a file, the workspace ran the tests, and the result was streamed back, all in under a second."
 
 This repo ships two complementary pieces:
