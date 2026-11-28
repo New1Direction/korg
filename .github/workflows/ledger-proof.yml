@@ -17,9 +17,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y elan
       - name: Check the ledger model with the pinned Lean toolchain
         working-directory: spec/korg-ledger-v1/lean
-        run: lean -DwarningAsError=true Ledger.lean
+        run: |
+          lean -DwarningAsError=true Ledger.lean
+          lean -DwarningAsError=true Resource.lean
 
       - name: Exercise signed runs and check the same verdicts with Lean
         run: |
           cargo build --locked -p governor
           python3 crates/governor/tests/witness.py target/debug/governor "$(command -v lean)"
+          python3 crates/governor/tests/resource.py target/debug/governor "$(command -v lean)"
