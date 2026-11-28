@@ -1,0 +1,132 @@
+name: Governor release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Korg release tag to build and publish
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - '.github/workflows/governor-release.yml'
+      - 'install.sh'
+      - 'crates/governor/**'
+      - 'Cargo.lock'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      TARGET: ${{ matrix.target }}
+      TAG: ${{ inputs.tag || (github.event_name == 'push' && github.ref_name) || 'v0.0.0-ci' }}
+    steps:
+      - name: Validate tag
+        shell: bash
+        run: '[[ "$TAG" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build and test release binary
+        shell: bash
+        run: |
+          cargo build --release --locked -p governor --target "$TARGET"
+          binary="target/$TARGET/release/governor"
+          "$binary" --version
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            readelf -lW "$binary" > program-headers
+            readelf -dW "$binary" > dependencies
+            if grep -q INTERP program-headers || grep -q NEEDED dependencies; then
+              echo 'Expected a statically linked Linux binary' >&2
+              exit 1
+            fi
+          fi
+          mkdir -p dist
+          tar -czf "dist/governor-${TAG#v}-$TARGET.tar.gz" -C "target/$TARGET/release" governor
+      - name: Test candidate installer in a temporary home
+        run: sh crates/governor/tests/install.sh dist "$TAG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: governor-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  manifest:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: governor-*
+          merge-multiple: true
+          path: dist
+      - name: Hash both tarballs
+        working-directory: dist
+        run: |
+          set -- governor-*.tar.gz
+          test "$#" -eq 2
+          sha256sum "$@" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: governor-release
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: manifest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: governor-publish-${{ inputs.tag || github.ref_name }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: governor-release
+          path: dist
+      - name: Attach governor archives and manifest
+        working-directory: dist
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes || gh release view "$TAG" >/dev/null
+          fi
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > ../assets.json
+          for file in governor-*.tar.gz SHA256SUMS; do
+            if jq -e --arg name "$file" '.assets[] | select(.name == $name)' ../assets.json >/dev/null; then
+              digest=$(sha256sum "$file" | cut -d' ' -f1)
+              jq -e --arg name "$file" --arg digest "sha256:$digest" \
+                '.assets[] | select(.name == $name and .digest == $digest)' ../assets.json >/dev/null || {
+                  echo "Existing release asset differs: $file" >&2
+                  exit 1
+                }
+            else
+              gh release upload "$TAG" "$file"
+            fi
+          done

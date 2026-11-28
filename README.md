@@ -67,7 +67,23 @@ Because all three land in one format, one verifier checks them all — and it ha
 
 ## Wrap an existing agent
 
-Build the Rust governor with `cargo build --release --locked -p governor` and run `target/release/governor run -- <command>`. It mediates HTTP and HTTPS, records a hash-chained journal, and kills the process group when a policy trips. Use `governor mcp -- <server>` for a stdio server. [Governor usage and enforcement](crates/governor/README.md)
+Governor v0.1 wraps an existing agent on Apple Silicon macOS or x86-64 Linux. Install from a Korg release that includes the governor tarballs:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/New1Direction/korg/main/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+governor run -- codex
+```
+
+The installer checks the selected archive against the release’s `SHA256SUMS`. It defaults to the latest Korg release. Set `GOVERNOR_VERSION` to a Korg release tag and `GOVERNOR_INSTALL_DIR` to choose another directory. The tag identifies the Korg release bundle. `governor --version` reports the governor crate version. Earlier Korg releases through v0.2.0 predate these archives.
+
+Save the journal path and final tip printed on stderr, then check both together:
+
+```sh
+governor verify /path/to/journal.jsonl --tip "$saved_tip"
+```
+
+Codex retries WebSockets before falling back to HTTPS. For non-Claude MCP hosts, configure each stdio server command as `governor mcp -- <server>`. On macOS, `--no-spawn` denies forks. Numeric spawn-depth limits are unavailable, and a descendant that leaves the governed process group can survive a group kill. [Build instructions and enforcement details](crates/governor/README.md)
 
 ## What Korg Does
 
