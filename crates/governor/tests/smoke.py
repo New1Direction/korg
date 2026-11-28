@@ -25,7 +25,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b"origin")
 
-    do_POST = do_GET
+    def do_POST(self):
+        if self.path == "/compressed-ok":
+            self.server.received = (self.headers.get("Content-Encoding"),
+                                    self.rfile.read(int(self.headers["Content-Length"])))
+        self.do_GET()
 
     def log_message(self, *args):
         pass
@@ -71,6 +75,19 @@ with tempfile.TemporaryDirectory() as tmp:
         _, journal = run("curl", "-sS", "-d", "-----BEGIN PRIVATE KEY-----", url + "/blocked", code=125)
         assert server.seen == before and b"PRIVATE KEY" not in journal.read_bytes()
         assert any(json.loads(row)["kind"] == "trip" for row in journal.read_text().splitlines())
+
+    def compress(data):
+        return subprocess.run(["zstd", "-q", "-c"], input=data, capture_output=True, check=True).stdout
+
+    post = ["curl", "-sS", "-H", "Content-Encoding: zstd", "--data-binary", "@-"]
+    wire = compress(b'{"message":"hello"}')
+    assert run(*post, https + "/compressed-ok", data=wire)[0] == b"origin"
+    assert encrypted.received == ("zstd", wire)
+    before = list(encrypted.seen)
+    run(*post, https + "/blocked", data=compress(b"-----BEGIN PRIVATE KEY-----"), code=125)
+    for payload, expected in [(wire[:-1], b"400"), (compress(b"x" * (8 * 1024 * 1024 + 1)), b"413")]:
+        assert run(*post, "-o", "/dev/null", "-w", "%{http_code}", https + "/invalid", data=payload)[0] == expected
+    assert encrypted.seen == before
 
     auth_probe = """import http.client, os, sys
 from urllib.parse import urlsplit
