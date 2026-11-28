@@ -89,21 +89,46 @@ theorem committed_stays (step : Step g v s t) (present : s.effect = some e) :
   | finish => exact present
   | unchanged => exact present
 
--- Cut-point simulation. Before replacement, a candidate is private. Under the
--- lock, recovery fsyncs the directory before publishing the selected generation.
-structure Disk where
-  selected : State
-  staged : Option State
-inductive IOstep (g : Grant) (v : Request → Prop) : Disk → Disk → Prop where
-  | prepare (s t) : Step g v s t → IOstep g v ⟨s,none⟩ ⟨s,some t⟩
-  | discard (s t) : IOstep g v ⟨s,some t⟩ ⟨s,none⟩
-  | replace (s t) : Step g v s t → IOstep g v ⟨s,some t⟩ ⟨t,none⟩
-  | fetchOrAck (s) : IOstep g v ⟨s,none⟩ ⟨s,none⟩
+theorem revocation_persists (step : Step g v s t) (revoked : s.revoked = true) :
+    t.revoked = true := by
+  cases step with
+  | append _ ok => simp [authorized,revoked] at ok
+  | revoke _ => rfl
+  | finish => exact revoked
+  | unchanged => exact revoked
 
-theorem simulation (h : IOstep g v a b) : Step g v a.selected b.selected := by
+-- The destination holds the directory lock throughout. Rename selects bytes
+-- visible to the owner. No external reader/ack observes that intermediate state.
+inductive Disk where
+  | stable (committed : State)
+  | staged (old next : State)
+  | renamed (old next : State)
+
+def durable : Disk → State
+  | .stable s | .staged s _ | .renamed s _ => s
+
+inductive IOstep (g : Grant) (v : Request → Prop) : Disk → Disk → Prop where
+  | prepare (s t) : Step g v s t → IOstep g v (.stable s) (.staged s t)
+  | discard (s t) : IOstep g v (.staged s t) (.stable s)
+  | rename (s t) : IOstep g v (.staged s t) (.renamed s t)
+  | syncOrRecoverNew (s t) : Step g v s t → IOstep g v (.renamed s t) (.stable t)
+  | recoverOldBeforeSync (s t) : IOstep g v (.renamed s t) (.stable s)
+  | fetchOrRetry (s) : IOstep g v (.stable s) (.stable s)
+
+theorem simulation (h : IOstep g v a b) : Step g v (durable a) (durable b) := by
   cases h with
   | prepare _ _ _ => exact .unchanged _
   | discard => exact .unchanged _
-  | replace _ _ ok => exact ok
-  | fetchOrAck => exact .unchanged _
+  | rename => exact .unchanged _
+  | syncOrRecoverNew _ _ ok => exact ok
+  | recoverOldBeforeSync => exact .unchanged _
+  | fetchOrRetry => exact .unchanged _
+
+inductive Ack : Disk → Entry → Prop where
+  | emit (s e) : s.receipt = some e → Ack (.stable s) e
+
+theorem acknowledged_is_durable (a : Ack d e) (consistent : invariant (durable d)) :
+    (durable d).effect = some e := by
+  cases a with
+  | emit _ _ stored => exact consistent.1.trans stored
 end Resource

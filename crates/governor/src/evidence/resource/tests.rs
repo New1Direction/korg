@@ -1,5 +1,12 @@
 use super::*;
-use std::process::{exit, Command};
+use std::{os::unix::process::ExitStatusExt, process::Command};
+
+fn stop_writer() -> ! {
+    unsafe {
+        libc::raise(libc::SIGKILL);
+    }
+    unreachable!("SIGKILL did not terminate the test worker")
+}
 
 fn args(root: &Path) -> Store {
     Store {
@@ -22,12 +29,12 @@ fn crash_worker() {
         .update(|s, k| {
             s.append(req, 10, k)?;
             if std::env::var("KORG_TEST_CRASH_CUT").unwrap() == "before" {
-                exit(71)
+                stop_writer()
             }
             Ok(())
         })
         .unwrap();
-    exit(72)
+    stop_writer()
 }
 
 #[test]
@@ -98,14 +105,14 @@ fn process_crash_cutpoints_and_signed_corruption() {
         assert!(empty.clone().append(signed, 10, &owner).is_err());
     }
     assert!(empty.clone().append(req.clone(), 11, &owner).is_err());
-    for (cut, code, count) in [("before", 71, 0), ("after", 72, 1)] {
+    for (cut, count) in [("before", 0), ("after", 1)] {
         let status = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "evidence::resource::tests::crash_worker"])
             .env("KORG_TEST_CRASH_ROOT", root)
             .env("KORG_TEST_CRASH_CUT", cut)
             .status()
             .unwrap();
-        assert_eq!(status.code(), Some(code));
+        assert_eq!(status.signal(), Some(libc::SIGKILL));
         assert_eq!(
             args(root)
                 .lock()
