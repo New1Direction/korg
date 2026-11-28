@@ -82,3 +82,16 @@ The fixture uses fresh disposable keys, a separate witness process and separate 
 The checkpoint, witness signature, receipt ID and policy digest use the domains `korg/governor/checkpoint/v1`, `korg/governor/receipt/v1`, `korg/governor/receipt-id/v1` and `korg/governor/policy-digest/v1`, respectively. Signature inputs and domain-separated digest inputs use the UTF-8 domain, one NUL byte and Korg canonical JSON. Each JSON signer/verifier reconstructs the typed signed value, representing absent optional fields as null. Evidence JSON rejects duplicate keys, floats and integers outside the portable Korg range. Hex keys are pinned using their generated lowercase representation. The witness checks sequence numbers and hash links; an HLC value provides no external timestamp. Each transaction carries one JSON request and uses socket half-close as its frame boundary. A valid response contains the exact submitted certificate inside a witness-signed receipt.
 
 The Lean theorem `accepted_history` relates the new acceptance decision to the existing ledger proof. If signature and receipt checks identify an honest witness's retained tip, the implementation correctly checks journal bytes, and distinct hash inputs never collide or map to genesis in the histories considered, then the supplied committed payload sequence equals the witnessed sequence. This is a conditional result about evidence. On Linux with built-in containment, the supervised process is the namespace bootstrap; the reported child status is the wait status observed by the governor for that process.
+
+### Repeat the OS-boundary experiment
+
+The optional QEMU fixture puts the executor in an offline x86-64 Linux guest. The host holds the witness key and compares a separately retained journal with a receipt fetched after guest shutdown. The guest provisions a root-only test signing seed to an unprivileged supervisor by pipe. The child checks that it cannot open the root-owned seed. After exporting the journal, the guest overwrites its execution copy and powers off. The test leaves the public certificate, policy, journal, pins, receipt, console transcript and offline verdict in a new output directory. The hypervisor and witness share an administrator in this experiment.
+
+Supply QEMU, cpio, gzip, a Linux bzImage with 8250 serial, namespaces and devtmpfs, a static Linux BusyBox with `su`, and an x86-64 musl compiler. The fixture uses two serial ports and disables networking. From the repository root run
+
+```sh
+x86_64-linux-musl-gcc -static -Os crates/governor/tests/witness_vm/relay.c -o /tmp/gov-serial
+python3 crates/governor/tests/witness_vm/demo.py \
+  /path/to/native/governor /path/to/linux-musl/governor \
+  /path/to/bzImage /path/to/busybox.static /tmp/gov-serial public-vm-evidence
+```
