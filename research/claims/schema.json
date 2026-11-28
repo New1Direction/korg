@@ -1,0 +1,113 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "extends",
+    "claims"
+  ],
+  "properties": {
+    "format": {
+      "const": "korg.assurance-graph/v1"
+    },
+    "extends": {
+      "type": "string",
+      "minLength": 1
+    },
+    "claims": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subject",
+          "scope",
+          "threat_model",
+          "method",
+          "temporal_validity",
+          "invalidation",
+          "residual",
+          "kind",
+          "rule",
+          "assumptions",
+          "evidence",
+          "dependencies"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1
+          },
+          "threat_model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1
+          },
+          "temporal_validity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "invalidation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "residual": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "cryptographic",
+              "mathematical",
+              "identity",
+              "observation",
+              "refinement",
+              "unestablished"
+            ]
+          },
+          "rule": {
+            "enum": [
+              "leaf",
+              "all",
+              "any"
+            ]
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,85 @@
+# ── Build output ──────────────────────────────────────────────────────────────
+/target/
+Cargo.lock.bk
+
+# ── Python virtualenv (used for korg-bridge maturin builds) ──────────────────
+.venv/
+__pycache__/
+*.py[cod]
+.hypothesis/
+
+# ── IDE / editor ──────────────────────────────────────────────────────────────
+/.vscode/
+/.idea/
+/.obsidian/
+*.rs.bk
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Korg runtime data (never commit session state) ────────────────────────────
+.korg/
+*.ktrans
+*.ktrans.bk
+
+# ── Private knowledge base / research ────────────────────────────────────────
+wiki/
+sources/
+Human/
+Prompts/templates/
+Decisions/
+Architecture/
+reference-implementations/
+
+# ── Dev scratch and temp ──────────────────────────────────────────────────────
+scratch/
+/tmp/
+*.log
+*.tmp
+*_report.html
+
+# ── Internal docs (not for public repo) ──────────────────────────────────────
+ANNOUNCEMENT.md
+DOCS.md
+POLICY.md
+PRODUCT_OVERVIEW.md
+INSTALLATION_GUIDE.md
+RELEASE_NOTES.md
+USER_GUIDE.md
+_GROK.md
+Index.md
+Korg - Queries.md
+implementation_plan.md
+log.md
+llms.txt
+
+# ── Build / deploy scripts (internal) ────────────────────────────────────────
+Dockerfile
+deploy.sh
+build_wasm.sh
+packaging/
+raw/
+
+# ── Frontend / desktop (not in OSS release) ──────────────────────────────────
+frontend/
+src-tauri/
+node_modules/
+package.json
+package-lock.json
+
+# Editable-install metadata (pip install -e)
+*.egg-info/
+
+# Node / TS adapter build outputs
+node_modules/
+**/node_modules/
+**/dist/
+package-lock.json
+
+# Local tooling artifacts
+.coverage
+.understand-anything/
+**/proptest-regressions/
+
+.playwright-mcp/

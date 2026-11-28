@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Entry point installed beside the approved governor and lib/ modules."""
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parent
+sys.path.insert(0, str(root / "lib"))
+from audit import main
+
+if __name__ == "__main__":
+    sys.exit(main(root / "governor"))

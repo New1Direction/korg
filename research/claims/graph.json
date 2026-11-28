@@ -1,0 +1,583 @@
+{
+  "format": "korg.assurance-graph/v1",
+  "extends": "../operational/claims.json",
+  "claims": {
+    "history": {
+      "kind": "cryptographic",
+      "subject": "Independently commissioned run or resource grant",
+      "scope": "Governor journal prefix through signed terminal checkpoint",
+      "threat_model": "Executor or storage substitution after the run.",
+      "assumptions": [
+        "signer_custody",
+        "pin_custody"
+      ],
+      "evidence": [
+        "journal.jsonl",
+        "certificate.json",
+        "policy.json",
+        "witness.json (embedded certificate alternative)"
+      ],
+      "method": "governor evidence audit without witness",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Missing or conflicting signed material, a different scope, failed pin verification or loss of relevant signing-time custody.",
+      "residual": "Supervisor may omit events."
+    },
+    "terminal": {
+      "kind": "cryptographic",
+      "subject": "Independently commissioned run or resource grant",
+      "scope": "Witness acknowledged this governor terminal checkpoint",
+      "threat_model": "Executor or storage substitution after the run.",
+      "assumptions": [
+        "signer_custody",
+        "checkpoint_witness_custody",
+        "pin_custody"
+      ],
+      "evidence": [
+        "witness.json",
+        "policy.json"
+      ],
+      "method": "Pinned verifier receipt, certificate, context and finalization predicates with zero journal rows",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Missing or conflicting signed material, a different scope, failed pin verification or loss of relevant signing-time custody.",
+      "residual": "Evidence binds recorded observations."
+    },
+    "issuance": {
+      "kind": "cryptographic",
+      "subject": "Independently commissioned run or resource grant",
+      "scope": "Observer signed issuance of the approved grant",
+      "threat_model": "Executor or storage substitution after the run.",
+      "assumptions": [
+        "owner_custody",
+        "issuance_observer_custody",
+        "pin_custody"
+      ],
+      "evidence": [
+        "observation.json",
+        "grant.json"
+      ],
+      "method": "resource audit of grant observation",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Missing or conflicting signed material, a different scope, failed pin verification or loss of relevant signing-time custody.",
+      "residual": "Grant issuance precedes live admission."
+    },
+    "open_effect": {
+      "kind": "cryptographic",
+      "subject": "Independently commissioned run or resource grant",
+      "scope": "Open owner inventory contains the authenticated challenged append",
+      "threat_model": "Executor or storage substitution after the run.",
+      "assumptions": [
+        "owner_custody",
+        "pin_custody"
+      ],
+      "evidence": [
+        "recovered.json",
+        "grant.json",
+        "trust.json"
+      ],
+      "method": "resource audit against owner and holder pins",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Missing or conflicting signed material, a different scope, failed pin verification or loss of relevant signing-time custody.",
+      "residual": "Privileged writes outside signed generations may be absent."
+    },
+    "final_effect": {
+      "kind": "cryptographic",
+      "subject": "Independently commissioned run or resource grant",
+      "scope": "Final export contains the authenticated challenged append",
+      "threat_model": "Executor or storage substitution after the run.",
+      "assumptions": [
+        "owner_custody",
+        "pin_custody"
+      ],
+      "evidence": [
+        "inventory.json",
+        "grant.json",
+        "trust.json"
+      ],
+      "method": "resource audit against owner and holder pins",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Missing or conflicting signed material, a different scope, failed pin verification or loss of relevant signing-time custody.",
+      "residual": "Privileged writes outside signed generations may be absent."
+    },
+    "closure": {
+      "kind": "cryptographic",
+      "subject": "Independently commissioned run or resource grant",
+      "scope": "Owner sealed this exact resource inventory",
+      "threat_model": "Executor or storage substitution after the run.",
+      "assumptions": [
+        "owner_custody",
+        "pin_custody"
+      ],
+      "evidence": [
+        "inventory.json",
+        "grant.json",
+        "trust.json"
+      ],
+      "method": "resource audit against owner and holder pins",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Missing or conflicting signed material, a different scope, failed pin verification or loss of relevant signing-time custody.",
+      "residual": "Privileged writes outside signed generations may be absent."
+    },
+    "request_effect": {
+      "kind": "cryptographic",
+      "subject": "Holder and owner",
+      "scope": "At least one signed snapshot verifies the holder request and committed value",
+      "threat_model": "Executor or storage substitution after the run.",
+      "assumptions": [
+        "owner_custody",
+        "pin_custody"
+      ],
+      "evidence": [
+        "open_effect",
+        "final_effect"
+      ],
+      "method": "Either verified receipt route",
+      "dependencies": [
+        "open_effect",
+        "final_effect"
+      ],
+      "rule": "any",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "At least one matching effect, no uniqueness or client delivery."
+    },
+    "agreement": {
+      "kind": "identity",
+      "subject": "Two authenticated snapshots",
+      "scope": "The closed epoch retains the previously authenticated challenged item and receipt",
+      "threat_model": "Substitution of a candidate file.",
+      "assumptions": [
+        "pin_custody"
+      ],
+      "evidence": [
+        "inventory.json",
+        "recovered.json"
+      ],
+      "method": "Compare immutable committed fields of authenticated snapshots",
+      "dependencies": [
+        "open_effect",
+        "closure"
+      ],
+      "rule": "leaf",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Comparison alone supplies no signature verification."
+    },
+    "expiry_proof": {
+      "kind": "mathematical",
+      "subject": "Pinned theorem, specification and reviewed evidence",
+      "scope": "Expiry predicate in registered 938ef07 image",
+      "threat_model": "Changed specification, binary, or prover inputs.",
+      "assumptions": [
+        "proof_tcb"
+      ],
+      "evidence": [
+        "expiry.json",
+        "expiry-replay.json"
+      ],
+      "method": "Check retained proof replay evidence and immutable revision inputs",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "Exact cited inputs and theorem hypotheses.",
+      "invalidation": "Changed registered descriptor, theorem inputs, retained proof record or prover trust invalidates this evidence.",
+      "residual": "Recorded proof check. Runtime callers, kernels and fresh replay are separate."
+    },
+    "available_proof": {
+      "kind": "mathematical",
+      "subject": "Pinned theorem, specification and reviewed evidence",
+      "scope": "One-use predicate in registered c079d87 image",
+      "threat_model": "Changed specification, binary, or prover inputs.",
+      "assumptions": [
+        "proof_tcb"
+      ],
+      "evidence": [
+        "one-use.json",
+        "one-use-replay.json"
+      ],
+      "method": "Check retained proof replay evidence and immutable revision inputs",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "Exact cited inputs and theorem hypotheses.",
+      "invalidation": "Changed registered descriptor, theorem inputs, retained proof record or prover trust invalidates this evidence.",
+      "residual": "Recorded proof check. Runtime callers, kernels and fresh replay are separate."
+    },
+    "affine": {
+      "kind": "mathematical",
+      "subject": "Pinned theorem, specification and reviewed evidence",
+      "scope": "Transaction.affine and Transaction.later_fetch over the abstract reachable state",
+      "threat_model": "Changed specification, binary, or prover inputs.",
+      "assumptions": [
+        "proof_tcb"
+      ],
+      "evidence": [
+        "Transaction.lean",
+        "lean.txt"
+      ],
+      "method": "Check retained proof replay evidence and immutable revision inputs",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "Exact cited inputs and theorem hypotheses.",
+      "invalidation": "Changed registered descriptor, theorem inputs, retained proof record or prover trust invalidates this evidence.",
+      "residual": "Recorded proof check. Runtime callers, kernels and fresh replay are separate."
+    },
+    "image": {
+      "kind": "identity",
+      "subject": "Presented candidate Mach-O",
+      "scope": "Whole image equals c079d87 registration",
+      "threat_model": "Substitution of a candidate file.",
+      "assumptions": [
+        "hash_tcb"
+      ],
+      "evidence": [
+        "one-use.json",
+        "candidate"
+      ],
+      "method": "Compare SHA-256 against registered digest",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "Candidate bytes at audit.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "File identity supplies no launch observation."
+    },
+    "binary_claim": {
+      "kind": "refinement",
+      "subject": "Presented candidate",
+      "scope": "Recorded one-use theorem applies to this candidate image",
+      "threat_model": "Mismatch between an abstract transition and its implementation.",
+      "assumptions": [
+        "proof_tcb",
+        "hash_tcb"
+      ],
+      "evidence": [
+        "available_proof",
+        "image"
+      ],
+      "method": "Conjunction of corresponding registered theorem and image",
+      "dependencies": [
+        "available_proof",
+        "image"
+      ],
+      "rule": "all",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Caller ABI, instruction premises and invocation remain external."
+    },
+    "path": {
+      "kind": "observation",
+      "subject": "Resource service PID",
+      "scope": "Parent observed approved pathname before releasing challenge",
+      "threat_model": "Executor attempts to misrepresent an observed event.",
+      "assumptions": [
+        "launcher_custody",
+        "pin_custody"
+      ],
+      "evidence": [
+        "launcher.json",
+        "trust.json"
+      ],
+      "method": "Check custody-bound launch observation",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "Only the launch or probe instant in the scoped launcher observation.",
+      "invalidation": "Substituted launcher report, mismatched run/challenge or loss of observation-channel custody.",
+      "residual": "Privileged replacement, injection and later changes remain possible."
+    },
+    "probes": {
+      "kind": "observation",
+      "subject": "Two sandboxed roles",
+      "scope": "Twelve access denials under the roles in this fixture",
+      "threat_model": "Executor attempts to misrepresent an observed event.",
+      "assumptions": [
+        "launcher_custody",
+        "pin_custody"
+      ],
+      "evidence": [
+        "launcher.json",
+        "trust.json"
+      ],
+      "method": "Check pinned role-probe observation",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "Only the launch or probe instant in the scoped launcher observation.",
+      "invalidation": "Substituted launcher report, mismatched run/challenge or loss of observation-channel custody.",
+      "residual": "Finite probes across one host administrator."
+    },
+    "admins": {
+      "kind": "unestablished",
+      "subject": "Deployment containing the challenged run",
+      "scope": "Four independent administrative authorities",
+      "threat_model": "Privileged, clock, storage or runtime compromise beyond retained evidence.",
+      "assumptions": [],
+      "evidence": [
+        "deployment-profile"
+      ],
+      "method": "No admitted evidence adapter in v1",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "Continuous coverage from authenticated epoch initialization through closure.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Four separate enrollment and recovery authorities required."
+    },
+    "writers": {
+      "kind": "unestablished",
+      "subject": "Deployment containing the challenged run",
+      "scope": "All writes mediated for entire epoch",
+      "threat_model": "Privileged, clock, storage or runtime compromise beyond retained evidence.",
+      "assumptions": [],
+      "evidence": [
+        "deployment-profile"
+      ],
+      "method": "No admitted evidence adapter in v1",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "Continuous coverage from authenticated epoch initialization through closure.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Raw administrative writes remain possible."
+    },
+    "continuity": {
+      "kind": "unestablished",
+      "subject": "Deployment containing the challenged run",
+      "scope": "No epoch rollback or omitted generations",
+      "threat_model": "Privileged, clock, storage or runtime compromise beyond retained evidence.",
+      "assumptions": [],
+      "evidence": [
+        "deployment-profile"
+      ],
+      "method": "No admitted evidence adapter in v1",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "Continuous coverage from authenticated epoch initialization through closure.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Requires independently retained continuity evidence for every mutation."
+    },
+    "clock": {
+      "kind": "unestablished",
+      "subject": "Deployment containing the challenged run",
+      "scope": "Historical sample plus independently established upper UTC error is strictly below the signed expiry",
+      "threat_model": "Privileged, clock, storage or runtime compromise beyond retained evidence.",
+      "assumptions": [],
+      "evidence": [
+        "deployment-profile"
+      ],
+      "method": "No admitted evidence adapter in v1",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "At the signed resource authorization sample; no extension to storage commitment.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Requires an independently calibrated bound covering the sample."
+    },
+    "storage": {
+      "kind": "unestablished",
+      "subject": "Deployment containing the challenged run",
+      "scope": "Barrier survives physical power loss",
+      "threat_model": "Privileged, clock, storage or runtime compromise beyond retained evidence.",
+      "assumptions": [],
+      "evidence": [
+        "deployment-profile"
+      ],
+      "method": "No admitted evidence adapter in v1",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Requires a supported storage contract and applicable deployment evidence."
+    },
+    "loaded": {
+      "kind": "unestablished",
+      "subject": "Deployment containing the challenged run",
+      "scope": "Loaded pages match approved program throughout execution",
+      "threat_model": "Privileged, clock, storage or runtime compromise beyond retained evidence.",
+      "assumptions": [],
+      "evidence": [
+        "deployment-profile"
+      ],
+      "method": "No admitted evidence adapter in v1",
+      "dependencies": [],
+      "rule": "leaf",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Requires independently anchored measurements and continuing integrity evidence."
+    },
+    "complete": {
+      "kind": "refinement",
+      "subject": "Challenged append",
+      "scope": "All actual epoch mutations accounted for",
+      "threat_model": "Mismatch between an abstract transition and its implementation.",
+      "assumptions": [
+        "owner_custody"
+      ],
+      "evidence": [
+        "open_effect",
+        "final_effect",
+        "agreement",
+        "closure",
+        "writers",
+        "continuity",
+        "admins"
+      ],
+      "method": "Conjunction of registered premises",
+      "dependencies": [
+        "open_effect",
+        "final_effect",
+        "agreement",
+        "closure",
+        "writers",
+        "continuity",
+        "admins"
+      ],
+      "rule": "all",
+      "temporal_validity": "Continuous coverage from authenticated epoch initialization through closure.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Concrete correspondence and stated deployment premises are required."
+    },
+    "utc_authorization": {
+      "kind": "refinement",
+      "subject": "Challenged append",
+      "scope": "UTC authorization before expiry with sufficient remaining margin",
+      "threat_model": "Mismatch between an abstract transition and its implementation.",
+      "assumptions": [
+        "clock_provenance"
+      ],
+      "evidence": [
+        "request_effect",
+        "clock"
+      ],
+      "method": "Conjunction of registered premises",
+      "dependencies": [
+        "request_effect",
+        "clock"
+      ],
+      "rule": "all",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Concrete correspondence and stated deployment premises are required."
+    },
+    "durable": {
+      "kind": "refinement",
+      "subject": "Challenged append",
+      "scope": "Committed effect survives storage power interruption",
+      "threat_model": "Mismatch between an abstract transition and its implementation.",
+      "assumptions": [
+        "storage_contract",
+        "caller_refinement"
+      ],
+      "evidence": [
+        "request_effect",
+        "storage",
+        "affine"
+      ],
+      "method": "Conjunction of registered premises",
+      "dependencies": [
+        "request_effect",
+        "storage",
+        "affine"
+      ],
+      "rule": "all",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Concrete correspondence and stated deployment premises are required."
+    },
+    "checkpoint_agreement": {
+      "kind": "identity",
+      "subject": "Governor and witness terminal certificates",
+      "scope": "Both authenticated endpoints present the same terminal certificate",
+      "threat_model": "Substitution of a candidate file.",
+      "assumptions": [
+        "signer_custody",
+        "checkpoint_witness_custody",
+        "pin_custody"
+      ],
+      "evidence": [
+        "certificate.json",
+        "witness.json"
+      ],
+      "method": "Compare both terminal certificates after separate authentication",
+      "dependencies": [
+        "history",
+        "terminal"
+      ],
+      "rule": "leaf",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "No receipt establishes complete observation."
+    },
+    "holder_authorship": {
+      "kind": "refinement",
+      "subject": "Privileged control of the enrolled holder key",
+      "scope": "Attribute the authenticated request to the enrolled holder under exclusive holder-key custody",
+      "threat_model": "Mismatch between an abstract transition and its implementation.",
+      "assumptions": [
+        "holder_custody"
+      ],
+      "evidence": [
+        "request_effect"
+      ],
+      "method": "Conjunction of corresponding registered theorem and image",
+      "dependencies": [
+        "request_effect"
+      ],
+      "rule": "all",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "A compromised or delegated key can authenticate requests from other principals."
+    },
+    "policy_agreement": {
+      "kind": "identity",
+      "subject": "Resource grant and governor checkpoint",
+      "scope": "Approved grant commits to the same governor policy as the authenticated checkpoint; distinct enrolled role keys",
+      "threat_model": "Substitution of a candidate file.",
+      "assumptions": [
+        "pin_custody"
+      ],
+      "evidence": [
+        "grant.json",
+        "trust.json",
+        "signed checkpoint"
+      ],
+      "method": "Compare authenticated policy digests and independently enrolled role pins",
+      "dependencies": [
+        "history",
+        "request_effect"
+      ],
+      "rule": "leaf",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "Distinct keys alone cannot identify independent administrators."
+    },
+    "run_effect": {
+      "kind": "refinement",
+      "subject": "Joined governor, witness and resource evidence",
+      "scope": "The same run and governor policy have a matching witnessed terminal checkpoint, observed grant issuance and an authenticated challenged effect",
+      "threat_model": "Mismatch between an abstract transition and its implementation.",
+      "assumptions": [
+        "pin_custody"
+      ],
+      "evidence": [
+        "checkpoint_agreement",
+        "policy_agreement",
+        "issuance"
+      ],
+      "method": "Conjunction of corresponding registered theorem and image",
+      "dependencies": [
+        "checkpoint_agreement",
+        "policy_agreement",
+        "issuance"
+      ],
+      "rule": "all",
+      "temporal_validity": "The pinned historical run and epoch.",
+      "invalidation": "Re-evaluate on replacement of cited evidence, withdrawal of a listed assumption or loss of a required premise.",
+      "residual": "The join does not prove that governor observations caused the mutation or covered every operation."
+    }
+  }
+}
