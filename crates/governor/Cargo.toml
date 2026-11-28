@@ -6,6 +6,15 @@ license = "MIT OR Apache-2.0"
 
 [dependencies]
 anyhow.workspace = true
+serde = { version = "1", features = ["derive"] }
+ed25519-dalek = "2"
+sha2 = "0.10"
+rand = "0.8"
+hex = "0.4"
+socket2 = "0.6"
+fs2 = "0.4"
+aes-gcm = "0.10"
+zeroize = "1"
 serde_json.workspace = true
 uuid.workspace = true
 tokio.workspace = true

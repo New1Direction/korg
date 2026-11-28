@@ -66,6 +66,7 @@ impl Proxy {
         hosts: Vec<String>,
         entropy: Option<f64>,
         path: &Path,
+        extra_ca: Option<&[u8]>,
     ) -> Result<Self> {
         let signer = KeyPair::generate()?;
         let mut params = CertificateParams::default();
@@ -83,8 +84,8 @@ impl Proxy {
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none());
         let mut client = client;
-        if let Some(path) = std::env::var_os("SSL_CERT_FILE") {
-            for cert in reqwest::Certificate::from_pem_bundle(&std::fs::read(path)?)? {
+        if let Some(bundle) = extra_ca {
+            for cert in reqwest::Certificate::from_pem_bundle(bundle)? {
                 client = client.add_root_certificate(cert);
             }
         }

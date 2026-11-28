@@ -2,15 +2,15 @@ name: Lean ledger proof
 on:
   push:
     branches: [main]
-    paths: ['spec/korg-ledger-v1/**', 'crates/korg-ledger/**', '.github/workflows/ledger-proof.yml']
+    paths: ['spec/korg-ledger-v1/**', 'crates/korg-ledger/**', 'crates/governor/**', 'Cargo.lock', '.github/workflows/ledger-proof.yml']
   pull_request:
-    paths: ['spec/korg-ledger-v1/**', 'crates/korg-ledger/**', '.github/workflows/ledger-proof.yml']
+    paths: ['spec/korg-ledger-v1/**', 'crates/korg-ledger/**', 'crates/governor/**', 'Cargo.lock', '.github/workflows/ledger-proof.yml']
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Install Lean version manager
@@ -18,3 +18,8 @@ jobs:
       - name: Check the ledger model with the pinned Lean toolchain
         working-directory: spec/korg-ledger-v1/lean
         run: lean -DwarningAsError=true Ledger.lean
+
+      - name: Exercise signed runs and check the same verdicts with Lean
+        run: |
+          cargo build --locked -p governor
+          python3 crates/governor/tests/witness.py target/debug/governor "$(command -v lean)"
