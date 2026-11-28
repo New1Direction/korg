@@ -97,3 +97,20 @@ The launcher boots **two** networkless guests with separate RAM filesystems, no 
 | Concurrent close, late replies, crash | Operations serialize under the directory lock. Lost acknowledgement is not rollback. Errors after replacement require authoritative fetch/retry. No distributed side effect is included. |
 | Transport, liveness, clock and retention | Authenticate the administrative channel and owner pin. Faulty clock or premature deletion of closures breaks expiry or historical assurance. A historical open inventory cannot prove freshness. No availability guarantee. |
 | Privacy | Grant identities, times, signed integer, object state, key correlations and termination are visible to evidence recipients. The resource adds no confidential storage or general information-flow guarantee. |
+
+### Acceptance crosswalk
+
+| Original isolated cases | Concrete Rust checks and independent observation |
+|---|---|
+| Authorized, closed, late new operation | Fetch and verify owner snapshot after append; repeat close byte-for-byte; reject a fresh signed request. A competing close and append must yield exactly one legal serialization. |
+| Missing supervisor terminal | Two-guest fixture withholds governor certificate and witness receipt. Resource commit and reviewed closure still verify; joint completion remains incomplete. |
+| Denied verb, wrong run, wrong policy | Rust test signs a forbidden verb with the legitimate holder key. CLI tests submit another grant's request, alter the signed scope commitment, and substitute the expected grant. No client-supplied policy can override owner state. |
+| Closed zero | Close unused and revoked grants. The owner-authenticated closed inventory has no item; an unused grant cannot append after closure. |
+| Crash between writes, rollback visible | SIGKILL of a test writer after preparing the mutation but before saving; a new process reads the old empty generation. No consumption is independently visible. |
+| Lost acknowledgement, survived commit, recover receipt, conflicting retry | SIGKILL after durable save but before reply. Reopen the store and recover the original transaction even at expiry. Changed payload under the same request ID fails. |
+| Concurrent quota | Two independently signed intents race in separate OS processes; compare successful receipt against the recovered outcome. |
+| Forbidden effect, missing receipt | Rust test signs two contradictory inventories with the real fixture owner key: consumption after revocation and an actual item with its receipt missing. The validating read rejects both despite genuine signatures. |
+
+Additional tests cover a stale prior epoch of the same run/object, current store permissions, key separation, wrong observer, expiry, and missing independent inventory. A remote auditor cannot distinguish a dishonest owner that coherently rewrites both item and receipt from honest operation without additional independent continuity evidence.
+
+[Replay a retained two-guest experiment offline](examples/resource-v1/README.md).

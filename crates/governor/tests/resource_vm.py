@@ -336,6 +336,20 @@ def main(d, cleanup):
     )
     assert json.loads(verdict)["reconciled_with_witnessed_run"]
     (output / "audit.json").write_bytes(verdict)
+    # Request a joint assessment but withhold both governor terminal inputs.
+    # A missing process claim cannot erase a resource-side positive result.
+    no_terminal = args.copy()
+    for flag in ("--certificate", "--witness-receipt"):
+        index = no_terminal.index(flag)
+        del no_terminal[index:index + 2]
+    interrupted = subprocess.run(
+        [*no_terminal, "--local-coverage-review", output / "local-review.json"],
+        capture_output=True, check=False,
+    )
+    incomplete = json.loads(interrupted.stdout)
+    assert interrupted.returncode == 2 and incomplete["status"] == "incomplete_evidence"
+    assert incomplete["closed_reconciled_resource_epoch"] and incomplete["independently_verified_committed_effect"]
+    assert not incomplete["reconciled_with_witnessed_run"]
     print(verdict.decode())
 
 

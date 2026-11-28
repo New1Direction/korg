@@ -1,0 +1,1 @@
+{"allow_hosts": [], "block_limit": 3, "entropy_f64_bits": null, "executable_sha256": "7172381da215ea9df5452d0abce8e07cbccc63505ab7478f462f26fdbd05d3a8", "external_sandbox": false, "extra_ca_sha256": null, "governor_version": "0.1.0", "mcp_stdio": false, "no_spawn": false, "os": "linux", "schema": "korg/governor/policy/v1"}

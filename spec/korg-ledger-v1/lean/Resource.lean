@@ -124,6 +124,16 @@ theorem simulation (h : IOstep g v a b) : Step g v (durable a) (durable b) := by
   | recoverOldBeforeSync => exact .unchanged _
   | fetchOrRetry => exact .unchanged _
 
+inductive Trace (r : α → α → Prop) : α → α → Prop where
+  | empty (s) : Trace r s s
+  | extend : Trace r a b → r b c → Trace r a c
+
+theorem trace_refinement (history : Trace (IOstep g v) a b) :
+    Trace (Step g v) (durable a) (durable b) := by
+  induction history with
+  | empty => exact .empty _
+  | extend _ step ih => exact .extend ih (simulation step)
+
 inductive Ack : Disk → Entry → Prop where
   | emit (s e) : s.receipt = some e → Ack (.stable s) e
 
