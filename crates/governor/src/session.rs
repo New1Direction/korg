@@ -12,6 +12,8 @@ use std::{
 
 pub type Shared = Arc<Mutex<Session>>;
 pub struct Session {
+    pub capture: Option<crate::evidence::Capture>,
+    sealed: bool,
     file: File,
     clock: HlcTimestamp,
     seq: u64,
@@ -25,6 +27,8 @@ pub struct Session {
 impl Session {
     pub fn open(path: &Path, limit: u32) -> Result<Self> {
         Ok(Self {
+            capture: None,
+            sealed: false,
             file: OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -41,6 +45,7 @@ impl Session {
     }
 
     pub fn record(&mut self, kind: &str, detail: Value) -> Result<()> {
+        ensure!(!self.sealed, "journal closed or evidence unavailable");
         self.clock = self.clock.tick(chrono::Utc::now().timestamp_millis());
         let mut row = json!({"seq_id": self.seq, "hlc": self.clock, "kind": kind, "detail":detail, "prev_hash":self.tip});
         let hash = korg_ledger::chain_hash(&row, None);
@@ -48,9 +53,28 @@ impl Session {
         let mut line = serde_json::to_vec(&row)?;
         line.push(b'\n');
         if let Err(err) = self.file.write_all(&line) {
+            self.sealed = true;
             self.revoke();
             return Err(err.into());
         }
+        if let Some(capture) = &mut self.capture {
+            let end = if kind == "exit" {
+                Some(serde_json::from_value(row["detail"].clone())?)
+            } else {
+                None
+            };
+            if let Err(error) = self
+                .file
+                .sync_data()
+                .map_err(anyhow::Error::from)
+                .and_then(|_| capture.observe(&row, end))
+            {
+                self.sealed = true;
+                self.revoke();
+                return Err(error);
+            }
+        }
+        self.sealed = kind == "exit";
         self.tip = hash;
         self.seq += 1;
         Ok(())

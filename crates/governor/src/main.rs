@@ -1,4 +1,5 @@
 mod cockpit;
+mod evidence;
 #[cfg(target_os = "linux")]
 mod linux;
 mod mcp;
@@ -36,6 +37,11 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Sign, witness and independently audit governor evidence
+    Evidence {
+        #[command(subcommand)]
+        action: evidence::Action,
+    },
     /// Launch an agent with an authenticated HTTP and HTTPS proxy
     #[command(after_help = "Example: governor run -- claude")]
     Run(Run),
@@ -54,7 +60,7 @@ enum Action {
     },
 }
 #[derive(Args)]
-struct Run {
+struct Rules {
     /// Permit these exact hostnames (repeatable). By default allow all hosts.
     #[arg(long)]
     allow_host: Vec<String>,
@@ -67,14 +73,26 @@ struct Run {
     /// On macOS prohibit the agent from forking child processes
     #[arg(long)]
     no_spawn: bool,
-    /// Place new session directories here
-    #[arg(long)]
-    audit_dir: Option<PathBuf>,
     /// Run without the built-in OS sandbox, for externally contained agents
     #[arg(long)]
     external_sandbox: bool,
+}
+#[derive(Args)]
+struct Run {
+    #[command(flatten)]
+    rules: Rules,
+    #[command(flatten)]
+    evidence: evidence::Options,
+    /// Place new session directories here
+    #[arg(long)]
+    audit_dir: Option<PathBuf>,
     #[arg(last=true,required=true,num_args=1..)]
     command: Vec<OsString>,
+}
+fn extra_ca() -> Result<Option<Vec<u8>>> {
+    Ok(std::env::var_os("SSL_CERT_FILE")
+        .map(fs::read)
+        .transpose()?)
 }
 fn main() {
     #[cfg(target_os = "linux")]
@@ -88,12 +106,19 @@ fn main() {
             }
         }
     }
+    let mut command = Cli::parse().command;
+    if let Action::Run(opts) | Action::Mcp(opts) = &mut command {
+        if let Err(err) = opts.evidence.take_inherited_key() {
+            eprintln!("governor: {err:#}");
+            std::process::exit(1)
+        }
+    }
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
         .build()
         .unwrap();
-    let code = match runtime.block_on(entry()) {
+    let code = match runtime.block_on(entry(command)) {
         Ok(code) => code,
         Err(err) => {
             eprintln!("governor: {err:#}");
@@ -102,18 +127,20 @@ fn main() {
     };
     std::process::exit(code)
 }
-async fn entry() -> Result<i32> {
-    match Cli::parse().command {
+async fn entry(command: Action) -> Result<i32> {
+    match command {
+        Action::Evidence { action } => evidence::execute(action),
         Action::Run(opts) => run(opts, false).await,
         Action::Mcp(opts) => {
             if let Ok(endpoint) = std::env::var("KORG_GOVERNOR_PROXY") {
                 ensure!(
-                    opts.allow_host.is_empty()
-                        && opts.block_limit == 3
-                        && opts.entropy.is_none()
-                        && !opts.no_spawn
+                    opts.rules.allow_host.is_empty()
+                        && opts.rules.block_limit == 3
+                        && opts.rules.entropy.is_none()
+                        && !opts.rules.no_spawn
                         && opts.audit_dir.is_none()
-                        && !opts.external_sandbox,
+                        && !opts.rules.external_sandbox
+                        && opts.evidence.run_id.is_none(),
                     "set nested MCP policy on the outer governor"
                 );
                 tokio::task::spawn_blocking(move || mcp::nested(&opts.command, &endpoint)).await?
@@ -143,8 +170,11 @@ async fn entry() -> Result<i32> {
     }
 }
 fn launch(opts: &Run, root: &Path, port: u16) -> Result<Command> {
-    if opts.external_sandbox {
-        ensure!(!opts.no_spawn, "--no-spawn needs the built-in sandbox");
+    if opts.rules.external_sandbox {
+        ensure!(
+            !opts.rules.no_spawn,
+            "--no-spawn needs the built-in sandbox"
+        );
         return Ok(Command::new(&opts.command[0]));
     }
     ensure!(
@@ -169,7 +199,7 @@ fn launch(opts: &Run, root: &Path, port: u16) -> Result<Command> {
         ));
         cmd.arg("-D").arg(format!("{name}={}", path.display()));
     }
-    if opts.no_spawn {
+    if opts.rules.no_spawn {
         profile.push_str("(deny process-fork)");
     }
     cmd.arg("-D")
@@ -197,9 +227,10 @@ fn pump(
         }
     })
 }
-async fn run(opts: Run, mcp: bool) -> Result<i32> {
+async fn run(mut opts: Run, mcp: bool) -> Result<i32> {
     ensure!(
-        opts.entropy
+        opts.rules
+            .entropy
             .is_none_or(|n| n.is_finite() && n > 0.0 && n <= 8.0),
         "entropy must be in (0,8]"
     );
@@ -213,11 +244,27 @@ async fn run(opts: Run, mcp: bool) -> Result<i32> {
         .mode(0o700)
         .create(&root)?;
     let root = root.canonicalize()?;
-    let dir = root.join(Uuid::new_v4().to_string());
+    let dir = root.join(
+        opts.evidence
+            .run_id
+            .unwrap_or_else(Uuid::new_v4)
+            .to_string(),
+    );
     fs::DirBuilder::new().mode(0o700).create(&dir)?;
     let journal = dir.join("journal.jsonl");
     let ca = dir.join("ca.pem");
-    let state = Arc::new(Mutex::new(Session::open(&journal, opts.block_limit)?));
+    let state = Arc::new(Mutex::new(Session::open(&journal, opts.rules.block_limit)?));
+    let extra_ca = extra_ca()?;
+    let mut start = json!({"mcp":mcp,"external_sandbox":opts.rules.external_sandbox});
+    if opts.evidence.run_id.is_some() {
+        let capture = evidence::Capture::open(
+            &mut opts.evidence,
+            &dir,
+            &evidence::policy(&opts.rules, mcp, extra_ca.as_deref())?,
+        )?;
+        start["evidence"] = capture.start()?;
+        state.lock().unwrap().capture = Some(capture);
+    }
     let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
     let port = listener.local_addr()?.port();
     let token = Uuid::new_v4().simple().to_string();
@@ -226,16 +273,17 @@ async fn run(opts: Run, mcp: bool) -> Result<i32> {
     let proxy = Arc::new(proxy::Proxy::new(
         state.clone(),
         auth,
-        opts.allow_host.clone(),
-        opts.entropy,
+        opts.rules.allow_host.clone(),
+        opts.rules.entropy,
         &ca,
+        extra_ca.as_deref(),
     )?);
     #[cfg(target_os = "linux")]
     let mut bootstrap = None;
     #[cfg(target_os = "linux")]
-    let mut cmd = if !opts.external_sandbox {
+    let mut cmd = if !opts.rules.external_sandbox {
         use std::os::fd::AsRawFd;
-        ensure!(!opts.no_spawn, "--no-spawn currently requires macOS");
+        ensure!(!opts.rules.no_spawn, "--no-spawn currently requires macOS");
         let (parent, child) = std::os::unix::net::UnixStream::pair()?;
         let fd = child.as_raw_fd();
         let mut cmd = Command::new(std::env::current_exe()?);
@@ -292,10 +340,7 @@ async fn run(opts: Run, mcp: bool) -> Result<i32> {
     let mut term = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let mut hup = signal(SignalKind::hangup())?;
-    state.lock().unwrap().record(
-        "start",
-        json!({"mcp":mcp,"external_sandbox":opts.external_sandbox}),
-    )?;
+    state.lock().unwrap().record("start", start)?;
     eprintln!("governor journal {}", journal.display());
     let mut child = cmd.spawn().context("launch wrapped command")?;
     let pgid = child.id().context("missing child pid")? as i32;
@@ -329,14 +374,14 @@ async fn run(opts: Run, mcp: bool) -> Result<i32> {
             fs::File::from(input),
             state.clone(),
             "to_server",
-            opts.entropy,
+            opts.rules.entropy,
         );
         Some(pump(
             fs::File::from(output),
             std::io::stdout(),
             state.clone(),
             "from_server",
-            opts.entropy,
+            opts.rules.entropy,
         ))
     } else {
         None
@@ -350,9 +395,10 @@ async fn run(opts: Run, mcp: bool) -> Result<i32> {
         listener
     };
     let mut server = tokio::spawn(proxy.listen(listener));
+    let mut proxy_failed = false;
     let status = tokio::select! {
         code=child.wait()=>Some(code?),
-        _=term.recv()=>None, _=interrupt.recv()=>None, _=hup.recv()=>None, _=&mut server=>None
+        _=term.recv()=>None, _=interrupt.recv()=>None, _=hup.recv()=>None, _=&mut server=>{proxy_failed=true;None}
     };
     server.abort();
     if foreground {
@@ -364,9 +410,10 @@ async fn run(opts: Run, mcp: bool) -> Result<i32> {
     unsafe {
         libc::kill(-pgid, libc::SIGKILL);
     }
-    if status.is_none() {
-        let _ = child.wait().await;
-    }
+    let reaped = match status {
+        Some(s) => s,
+        None => child.wait().await?,
+    };
     if let Some(handle) = output {
         let _ = handle.join();
     }
@@ -379,9 +426,30 @@ async fn run(opts: Run, mcp: bool) -> Result<i32> {
             s.code().unwrap_or_else(|| 128 + s.signal().unwrap_or(0))
         })
     };
+    let reason = if !final_state.active {
+        "trip"
+    } else if proxy_failed {
+        "proxy_failure"
+    } else if status.is_none() {
+        "interrupted"
+    } else if status.and_then(|s| s.signal()).is_some() {
+        "signal"
+    } else {
+        "exited"
+    };
     final_state.active = false;
     final_state.pgid = 0;
-    final_state.record("exit", json!(code))?;
+    let detail = if final_state.capture.is_some() {
+        json!(evidence::End {
+            reason: reason.into(),
+            child_exit_code: reaped.code(),
+            child_signal: reaped.signal(),
+            status: code
+        })
+    } else {
+        json!(code)
+    };
+    final_state.record("exit", detail)?;
     eprintln!("governor tip {}", final_state.tip);
     Ok(code)
 }

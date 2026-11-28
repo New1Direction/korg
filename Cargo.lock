@@ -1450,13 +1450,17 @@ dependencies = [
 name = "governor"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm",
  "anyhow",
  "base64 0.22.1",
  "bytes",
  "chrono",
  "clap",
  "crossterm",
+ "ed25519-dalek",
+ "fs2",
  "futures-util",
+ "hex",
  "http-body-util",
  "hyper 1.9.0",
  "hyper-util",
@@ -1464,15 +1468,20 @@ dependencies = [
  "korg-registry",
  "libc",
  "nix",
+ "rand 0.8.6",
  "ratatui",
  "rcgen",
  "regex",
  "reqwest 0.12.28",
+ "serde",
  "serde_json",
+ "sha2",
+ "socket2 0.6.3",
  "tempfile",
  "tokio",
  "tokio-rustls 0.26.4",
  "uuid",
+ "zeroize",
  "zstd",
 ]
 

@@ -90,6 +90,8 @@ governor verify /path/to/journal.jsonl --tip "$saved_tip"
 
 Codex retries WebSockets before falling back to HTTPS. For non-Claude MCP hosts, configure each stdio server command as `governor mcp -- <server>`. On macOS, `--no-spawn` denies forks. Numeric spawn-depth limits are unavailable, and a descendant that leaves the governed process group can survive a group kill. [Build instructions and enforcement details](crates/governor/README.md)
 
+For independently witnessed runs, build governor from this checkout. An auditor can supply the expected run ID, policy and independent key pins to check a journal against a receipt retrieved from a separate witness. The offline report distinguishes a final receipt from a verified prefix and reports the child's exit disposition separately. [Protocol, trust assumptions and reproducible experiment](docs/governor/witness.md)
+
 ## What Korg Does
 
 > [!NOTE]
