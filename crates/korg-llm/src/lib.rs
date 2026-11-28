@@ -2557,6 +2557,7 @@ mod tests {
     async fn test_rotator_cooldown_skips() {
         // Place candidate-1 on a manual cooldown
         {
+            let _guard = get_cooldowns_mutex().lock().unwrap();
             let mut cooldowns = read_persisted_cooldowns();
             cooldowns.insert(
                 "candidate-cooldown-1".to_string(),

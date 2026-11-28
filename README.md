@@ -65,6 +65,10 @@ Because all three land in one format, one verifier checks them all — and it ha
 
 ---
 
+## Wrap an existing agent
+
+Build the Rust governor with `cargo build --release --locked -p governor` and run `target/release/governor run -- <command>`. It mediates HTTP and HTTPS, records a hash-chained journal, and kills the process group when a policy trips. Use `governor mcp -- <server>` for a stdio server. [Governor usage and enforcement](crates/governor/README.md)
+
 ## What Korg Does
 
 > [!NOTE]
