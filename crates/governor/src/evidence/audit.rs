@@ -3,25 +3,30 @@ use std::io::{BufRead, BufReader};
 #[derive(Args)]
 pub struct Inputs {
     #[arg(long)]
-    journal: PathBuf,
+    pub(super) journal: PathBuf,
     #[arg(long)]
-    certificate: Option<PathBuf>,
+    pub(super) certificate: Option<PathBuf>,
     /// Obtain this independently from the witness
     #[arg(long)]
-    receipt: Option<PathBuf>,
+    pub(super) receipt: Option<PathBuf>,
     #[arg(long)]
-    run_id: Uuid,
+    pub(super) run_id: Uuid,
     #[arg(long)]
-    expected_policy: PathBuf,
+    pub(super) expected_policy: PathBuf,
     #[arg(long)]
-    trusted_signer: String,
+    pub(super) trusted_signer: String,
     #[arg(long)]
-    trusted_witness: String,
+    pub(super) trusted_witness: String,
     /// Optional ciphertexts to match against signed commitments
     #[arg(long)]
-    artifact: Vec<PathBuf>,
+    pub(super) artifact: Vec<PathBuf>,
 }
 pub(super) fn run(i: Inputs) -> Result<i32> {
+    let (report, code) = assess(i, None)?;
+    emit(&report)?;
+    Ok(code)
+}
+pub(super) fn assess(i: Inputs, bound_policy: Option<&str>) -> Result<(Value, i32)> {
     let local: Option<Cert> = i.certificate.as_deref().map(read_json).transpose()?;
     let receipt: Option<Receipt> = i.receipt.as_deref().map(read_json).transpose()?;
     let c = local
@@ -32,7 +37,8 @@ pub(super) fn run(i: Inputs) -> Result<i32> {
     let expected: Value = read_json(&i.expected_policy)?;
     let authenticity = verify_cert(c, &i.trusted_signer).is_ok();
     let identity = h.context.run_id == i.run_id;
-    let policy = h.context.policy == policy_hash(&expected)?
+    let policy = bound_policy.is_none_or(|d| h.context.policy == d)
+        && h.context.policy == policy_hash(&expected)?
         && expected["governor_version"] == h.context.governor_version;
     let roles = h.context.witness == i.trusted_witness && i.trusted_signer != i.trusted_witness;
     let witness = receipt.as_ref().is_some_and(|r| {
@@ -125,7 +131,7 @@ pub(super) fn run(i: Inputs) -> Result<i32> {
     } else {
         "incomplete"
     };
-    emit(&json!({
+    let report = json!({
         "status":status,
         "roles_match":roles,
         "artifacts_match":matched,
@@ -151,10 +157,13 @@ pub(super) fn run(i: Inputs) -> Result<i32> {
         "ciphertexts_checked":artifacts.len(),
         "assumptions":["independent key pins and receipt retrieval","honest supervisor during observation","honest durable witness","OS isolation"],
         "unestablished":["actual execution under a compromised supervisor","unobserved actions","offline receipt freshness"]
-    }))?;
-    Ok(match status {
-        "invalid" => 1,
-        "witnessed_final" | "witnessed_interruption" => 0,
-        _ => 2,
-    })
+    });
+    Ok((
+        report,
+        match status {
+            "invalid" => 1,
+            "witnessed_final" | "witnessed_interruption" => 0,
+            _ => 2,
+        },
+    ))
 }

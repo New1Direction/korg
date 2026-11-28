@@ -1,5 +1,6 @@
 mod artifact;
 mod audit;
+mod resource;
 mod store;
 mod wire;
 use anyhow::{ensure, Context, Result};
@@ -30,6 +31,11 @@ const GENESIS: &str = korg_ledger::GENESIS_HASH;
 
 #[derive(Subcommand)]
 pub enum Action {
+    /// Operate or audit a separately owned single-append object
+    Resource {
+        #[command(subcommand)]
+        action: resource::Action,
+    },
     /// Generate an Ed25519 seed file and print its public verification key
     Keygen {
         #[arg(long)]
@@ -422,6 +428,7 @@ impl Capture {
 pub fn execute(action: Action) -> Result<i32> {
     let signing = matches!(&action, Action::Keygen { .. });
     match action {
+        Action::Resource { action } => return resource::execute(action),
         Action::Keygen { output } | Action::ArtifactKeygen { output } => {
             let mut bytes = Zeroizing::new([0; 32]);
             OsRng.fill_bytes(&mut *bytes);
