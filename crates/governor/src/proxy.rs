@@ -19,6 +19,24 @@ use tokio_rustls::{
     TlsAcceptor,
 };
 
+const MAX_REQUEST_BYTES: usize = 8 * 1024 * 1024;
+
+fn decode_zstd(data: Bytes) -> Result<Vec<u8>, StatusCode> {
+    use std::io::Read;
+    let invalid = |_| StatusCode::BAD_REQUEST;
+    let mut decoder = zstd::stream::read::Decoder::new(data.as_ref()).map_err(invalid)?;
+    decoder.window_log_max(23).map_err(invalid)?;
+    let mut decoded = Vec::new();
+    decoder
+        .take(MAX_REQUEST_BYTES as u64 + 1)
+        .read_to_end(&mut decoded)
+        .map_err(invalid)?;
+    if decoded.len() > MAX_REQUEST_BYTES {
+        return Err(StatusCode::PAYLOAD_TOO_LARGE);
+    }
+    Ok(decoded)
+}
+
 type Body = UnsyncBoxBody<Bytes, reqwest::Error>;
 fn reply(code: StatusCode) -> Response<Body> {
     Response::builder()
@@ -233,14 +251,13 @@ impl Proxy {
         if parts.headers.contains_key("upgrade") {
             return Ok(reply(StatusCode::NOT_IMPLEMENTED));
         }
-        if parts
-            .headers
-            .get_all("content-encoding")
-            .iter()
-            .any(|v| !v.as_bytes().eq_ignore_ascii_case(b"identity"))
-        {
-            return Ok(reply(StatusCode::UNSUPPORTED_MEDIA_TYPE));
-        }
+        let mut encodings = parts.headers.get_all("content-encoding").iter();
+        let compressed = match (encodings.next(), encodings.next()) {
+            (None, None) => false,
+            (Some(value), None) if value.as_bytes().eq_ignore_ascii_case(b"identity") => false,
+            (Some(value), None) if value.as_bytes().eq_ignore_ascii_case(b"zstd") => true,
+            _ => return Ok(reply(StatusCode::UNSUPPORTED_MEDIA_TYPE)),
+        };
         let path = parts.uri.path_and_query().map_or("/", |v| v.as_str());
         ensure!(
             path.starts_with('/') && parts.method != Method::CONNECT,
@@ -260,13 +277,25 @@ impl Proxy {
         strip_hop(&mut headers);
         headers.remove("host");
         // Keep only fully inspected request bodies. Responses stream independently.
-        let Ok(collected) = Limited::new(body, 8 * 1024 * 1024).collect().await else {
+        let Ok(collected) = Limited::new(body, MAX_REQUEST_BYTES).collect().await else {
             return Ok(reply(StatusCode::PAYLOAD_TOO_LARGE));
         };
         let body = collected.to_bytes();
+        let inspected = if compressed {
+            if !headers.contains_key("content-encoding") {
+                return Ok(reply(StatusCode::BAD_REQUEST));
+            }
+            let encoded = body.clone();
+            match tokio::task::spawn_blocking(move || decode_zstd(encoded)).await? {
+                Ok(bytes) => Bytes::from(bytes),
+                Err(status) => return Ok(reply(status)),
+            }
+        } else {
+            body.clone()
+        };
         let reason = violation(authority.as_bytes(), self.entropy)
             .or_else(|| violation(path.as_bytes(), self.entropy))
-            .or_else(|| violation(&body, self.entropy));
+            .or_else(|| violation(&inspected, self.entropy));
         {
             let mut state = self.session.lock().unwrap();
             ensure!(state.active, "revoked");
@@ -316,5 +345,25 @@ fn strip_hop(headers: &mut hyper::HeaderMap) {
         "trailer",
     ] {
         headers.remove(key);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zstd_limit_applies_across_frames() {
+        let frame = zstd::stream::encode_all(&vec![b'x'; MAX_REQUEST_BYTES][..], 1).unwrap();
+        assert_eq!(
+            decode_zstd(Bytes::copy_from_slice(&frame)).unwrap().len(),
+            MAX_REQUEST_BYTES
+        );
+        let mut combined = frame;
+        combined.extend(zstd::stream::encode_all(&b"y"[..], 1).unwrap());
+        assert_eq!(
+            decode_zstd(combined.into()).unwrap_err(),
+            StatusCode::PAYLOAD_TOO_LARGE
+        );
     }
 }
