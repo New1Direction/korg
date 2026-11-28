@@ -2,6 +2,7 @@
 members = [
     ".",
     "crates/korg-core",
+    "crates/governor",
     "crates/korg-auth",
     "crates/korg-llm",
     "crates/korg-embeddings",
