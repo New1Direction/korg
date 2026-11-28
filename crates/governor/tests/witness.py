@@ -140,6 +140,9 @@ def experiment(d, origin):
     def fetch(identity, output):
         output.write_text(call("evidence", "fetch", "--store", witness, "--run-id", identity))
 
+    call("run", "--run-id", str(uuid.uuid4()), "--signing-fd", "3", "--audit-dir", host,
+         "--witness-socket", sock, "--trusted-witness", pin, "--", "/usr/bin/true", rc=1)
+    assert not list(host.iterdir()), "invalid inherited descriptor must fail before opening the journal"
     with server(sock, witness, witness_key, signer):
         finished(launch(rid, signer_key, pin, sock, host, *request, artifact=envelope), 0)
         fetch(rid, receipt)

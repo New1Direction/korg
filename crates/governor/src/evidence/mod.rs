@@ -109,6 +109,8 @@ pub struct Options {
     /// Read exactly 32 secret bytes from a dedicated pipe, closed before launch
     #[arg(long,requires="run_id",value_parser=clap::value_parser!(i32).range(3..))]
     signing_fd: Option<i32>,
+    #[arg(skip)]
+    key: Option<SigningKey>,
     #[arg(long, requires = "run_id")]
     witness_socket: Option<PathBuf>,
     #[arg(long, requires = "run_id")]
@@ -116,6 +118,27 @@ pub struct Options {
     /// Bind an already encrypted governor artifact (repeatable)
     #[arg(long, requires = "run_id")]
     artifacts: Vec<PathBuf>,
+}
+impl Options {
+    /// Called before the runtime starts or the supervisor opens files. An absent
+    /// inherited descriptor must never resolve to a later supervisor resource.
+    pub fn take_inherited_key(&mut self) -> Result<()> {
+        let Some(fd) = self.signing_fd.take() else {
+            return Ok(());
+        };
+        ensure!(
+            unsafe { libc::fcntl(fd, libc::F_GETFD) } >= 0,
+            "invalid inherited signing descriptor"
+        );
+        // The CLI transfers ownership of this inherited descriptor (>= 3).
+        let pipe = unsafe { File::from_raw_fd(fd) };
+        ensure!(
+            pipe.metadata()?.file_type().is_fifo(),
+            "signing descriptor must be a pipe"
+        );
+        self.key = Some(SigningKey::from_bytes(&*seed(pipe)?));
+        Ok(())
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -189,6 +212,12 @@ fn sign(key: &SigningKey, domain: &str, v: &impl Serialize) -> Result<String> {
     Ok(hex::encode(key.sign(&message(domain, v)?).to_bytes()))
 }
 fn check(pin: &str, domain: &str, v: &impl Serialize, sig: &str) -> Result<()> {
+    ensure!(
+        !sig.bytes()
+            .chain(pin.bytes())
+            .any(|b| b.is_ascii_uppercase()),
+        "expected lowercase key and signature hex"
+    );
     let raw: [u8; 32] = hex::decode(pin)?
         .try_into()
         .map_err(|_| anyhow::anyhow!("invalid key length"))?;
@@ -329,19 +358,8 @@ pub struct Capture {
     previous: Option<String>,
 }
 impl Capture {
-    pub fn open(o: &Options, dir: &Path, policy: &Value) -> Result<Self> {
-        let fd = o.signing_fd.context("missing signing pipe")?;
-        // Check the descriptor before taking ownership, including invalid input.
-        ensure!(
-            unsafe { libc::fcntl(fd, libc::F_GETFD) } >= 0,
-            "invalid signing descriptor"
-        );
-        let f = unsafe { File::from_raw_fd(fd) };
-        ensure!(
-            f.metadata()?.file_type().is_fifo(),
-            "signing descriptor must be a pipe"
-        );
-        let key = SigningKey::from_bytes(&*seed(f)?);
+    pub fn open(o: &mut Options, dir: &Path, policy: &Value) -> Result<Self> {
+        let key = o.key.take().context("missing inherited signing key")?;
         let mut artifacts = o
             .artifacts
             .iter()

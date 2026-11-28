@@ -106,12 +106,19 @@ fn main() {
             }
         }
     }
+    let mut command = Cli::parse().command;
+    if let Action::Run(opts) | Action::Mcp(opts) = &mut command {
+        if let Err(err) = opts.evidence.take_inherited_key() {
+            eprintln!("governor: {err:#}");
+            std::process::exit(1)
+        }
+    }
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
         .build()
         .unwrap();
-    let code = match runtime.block_on(entry()) {
+    let code = match runtime.block_on(entry(command)) {
         Ok(code) => code,
         Err(err) => {
             eprintln!("governor: {err:#}");
@@ -120,8 +127,8 @@ fn main() {
     };
     std::process::exit(code)
 }
-async fn entry() -> Result<i32> {
-    match Cli::parse().command {
+async fn entry(command: Action) -> Result<i32> {
+    match command {
         Action::Evidence { action } => evidence::execute(action),
         Action::Run(opts) => run(opts, false).await,
         Action::Mcp(opts) => {
@@ -220,7 +227,7 @@ fn pump(
         }
     })
 }
-async fn run(opts: Run, mcp: bool) -> Result<i32> {
+async fn run(mut opts: Run, mcp: bool) -> Result<i32> {
     ensure!(
         opts.rules
             .entropy
@@ -251,7 +258,7 @@ async fn run(opts: Run, mcp: bool) -> Result<i32> {
     let mut start = json!({"mcp":mcp,"external_sandbox":opts.rules.external_sandbox});
     if opts.evidence.run_id.is_some() {
         let capture = evidence::Capture::open(
-            &opts.evidence,
+            &mut opts.evidence,
             &dir,
             &evidence::policy(&opts.rules, mcp, extra_ca.as_deref())?,
         )?;
