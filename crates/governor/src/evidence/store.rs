@@ -4,7 +4,7 @@ use std::os::unix::{fs::DirBuilderExt, net::UnixListener};
 fn slot(dir: &Path, n: u64) -> PathBuf {
     dir.join(format!("{n:020}.json"))
 }
-pub(super) fn head(root: &Path, id: Uuid) -> Result<Option<Receipt>> {
+fn head(root: &Path, id: Uuid) -> Result<Option<Receipt>> {
     let dir = root.join(id.to_string());
     if !dir.try_exists()? {
         return Ok(None);
@@ -22,6 +22,18 @@ pub(super) fn head(root: &Path, id: Uuid) -> Result<Option<Receipt>> {
     }
     File::open(&dir)?.sync_all()?;
     Ok(Some(read_json(&slot(&dir, highest))?))
+}
+pub(super) fn fetch(root: &Path, id: Uuid, count: Option<u64>) -> Result<Receipt> {
+    let latest = head(root, id)?.context("run unknown to witness")?;
+    match count {
+        Some(n) if n < latest.certificate.header.count => {
+            read_json(&slot(&root.join(id.to_string()), n))
+        }
+        Some(n) if n > latest.certificate.header.count => {
+            anyhow::bail!("checkpoint beyond durable head")
+        }
+        _ => Ok(latest),
+    }
 }
 fn accept(root: &Path, key: &SigningKey, pin: &str, req: Request) -> Result<Receipt> {
     let c = req.certificate;

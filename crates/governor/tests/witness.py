@@ -148,12 +148,12 @@ def experiment(d, origin):
         call("verify", journal)
         assess("complete", "witnessed_final", artifact=envelope, verified_prefix_count=4)
         assess("ciphertext substitution", "invalid", artifact=bad_envelope)
-        assess("missing final receipt", "incomplete", r=None, verified_prefix=False)
+        assess("missing final receipt", "incomplete", r=None, verified_prefix=False, evidence_completeness=False)
         assess("unknown signer", "invalid", s=rotated, authenticity=False)
         assess("unknown witness", "invalid", w=rotated, witness_consistency=False)
         assess("receipt replay under another identity", "invalid", identity=str(uuid.uuid4()))
         old = auditor / "old.json"
-        shutil.copy(witness / rid / "00000000000000000001.json", old)
+        old.write_text(call("evidence", "fetch", "--store", witness, "--run-id", rid, "--count", "1"))
         assess("stale prefix receipt", "verified_prefix", r=old, verified_prefix_count=1)
         wrong_policy = auditor / "downgrade.json"
         policy = json.loads(expected.read_text())
@@ -164,6 +164,7 @@ def experiment(d, origin):
         rows = journal.read_text().splitlines()
         truncated.write_text(rows[0] + "\n")
         assess("truncated journal", "incomplete", j=truncated, evidence_completeness=False)
+        assess("independent receipt for surviving rows", "verified_prefix", j=truncated, r=old, c=None, verified_prefix_count=1)
         altered = d / "modified"
         row = json.loads(rows[-1])
         row["detail"]["status"] = 23

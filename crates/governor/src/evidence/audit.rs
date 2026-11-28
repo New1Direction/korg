@@ -94,8 +94,9 @@ pub(super) fn run(i: Inputs) -> Result<i32> {
         .map(|p| artifact::commit(p))
         .collect::<Result<Vec<_>>>()?;
     let matched = artifacts.iter().all(|v| h.context.artifacts.contains(v));
-    let complete = integrity && n == h.count && checkpoint && matched;
+    let coverage = integrity && n == h.count && checkpoint;
     let finalized = h.termination.is_some();
+    let complete = coverage && matched && finalized && same && witness;
     let prefix = prefix_count > 0;
     let conflict = receipt.as_ref().is_some_and(|r| {
         !witness
@@ -137,7 +138,8 @@ pub(super) fn run(i: Inputs) -> Result<i32> {
         "policy_binding":policy,
         "run_identity_binding":identity,
         "witness_consistency":witness && !conflict,
-        "evidence_completeness":complete,
+        "journal_covers_certificate":coverage,
+            "evidence_completeness":complete,
         "finalization_claim":finalized,
         "same_checkpoint":same,
         "verified_prefix":prefix,

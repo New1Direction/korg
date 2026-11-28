@@ -64,6 +64,9 @@ pub enum Action {
         store: PathBuf,
         #[arg(long)]
         run_id: Uuid,
+        /// Retrieve a durable prefix receipt by sequence number
+        #[arg(long, value_parser=clap::value_parser!(u64).range(1..))]
+        count: Option<u64>,
     },
     /// Resubmit an already signed pending checkpoint after a lost acknowledgement
     Retry {
@@ -423,9 +426,11 @@ pub fn execute(action: Action) -> Result<i32> {
             SigningKey::from_bytes(&*keyfile(&witness_key)?),
             &trusted_signer,
         )?,
-        Action::Fetch { store, run_id } => {
-            emit(&store::head(&store, run_id)?.context("run unknown to witness")?)?
-        }
+        Action::Fetch {
+            store,
+            run_id,
+            count,
+        } => emit(&store::fetch(&store, run_id, count)?)?,
         Action::Retry {
             pending,
             socket,
