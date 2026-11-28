@@ -69,15 +69,13 @@ theorem accepted_history {Digest Payload : Type}
       Korg.storedTip genesis supplied = anchor)
     (honestWitness : o.authenticity → o.witnessConsistency → o.verifiedPrefix →
       Korg.Valid genesis hash retained ∧ Korg.storedTip genesis retained = anchor)
-    (crypto : ¬ Korg.HashException genesis hash) :
-    supplied.map Korg.Entry.payload = retained.map Korg.Entry.payload := by
+    (different : supplied.map Korg.Entry.payload ≠ retained.map Korg.Entry.payload) :
+    Korg.HashException genesis hash := by
   obtain ⟨auth, integrity, _, _, witness, complete, _, verified, same, _⟩ :=
     accepted_evidence o accepted
   obtain ⟨valid, tip⟩ := honestWitness auth witness verified
-  by_cases equal : supplied.map Korg.Entry.payload = retained.map Korg.Entry.payload
-  · exact equal
-  · exact False.elim (crypto (Korg.shared_tip genesis hash supplied retained anchor
-      (checkedRows integrity) valid (checkedTip complete same) tip equal))
+  exact Korg.shared_tip genesis hash supplied retained anchor
+    (checkedRows integrity) valid (checkedTip complete same) tip different
 
 /-! An abstract durable witness transition. Parents are exact history commitments;
 a collision or dishonest store breaks that interpretation. A retry is a read. -/
