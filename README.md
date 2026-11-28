@@ -1,7 +1,8 @@
-# korg
+# Korg
 
-**A tamper-evident, SHA-256-chained ledger for AI agents.**
-*Every step your agent takes is recorded in a hash chain anyone can verify — edit one event and the chain names it. No trust in the producer, no blockchain.*
+Korg records agent tool calls in a hash-chained journal. In the six-event demo, someone changed what Claude Code wrote to `math_utils.py`. Open the journal and Korg flags the edit at event 4.
+
+**[Inspect the changed event in your browser](https://new1direction.github.io/korg/web/index.html?example=tampered)** · [Compare the original](https://new1direction.github.io/korg/web/index.html?example=session) · [Run Korg with your agent](#wrap-an-existing-agent)
 
 [![CI](https://github.com/New1Direction/korg/actions/workflows/ci.yml/badge.svg)](https://github.com/New1Direction/korg/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg?style=flat-square)](#license)
@@ -37,6 +38,10 @@ sed -i.bak '4s/return a - b/return a + b/' /tmp/session.jsonl   # rewrite the ag
 No Rust toolchain? Drop the same file into the [in-browser verifier](https://new1direction.github.io/korg/web/index.html) — it runs locally and sends nothing.
 
 ---
+
+## What a saved tip proves
+
+Can two different recorded histories both verify against the same saved hash? Korg’s Lean 4 model shows that if their committed payloads differ, this requires either a hash collision or an entry whose hash equals the genesis value. The proof covers any journal length. The executable verifiers have separate conformance tests. [Read and run the proof](spec/korg-ledger-v1/lean/README.md)
 
 ## Validated across three vendors (N=3)
 
@@ -106,8 +111,9 @@ Korg Cognitive Runtime    →  schedules, validates, isolates,
                              reconciles, replays, heals, governs
 ```
 
-Every agent action is:
-- **Appended** to an immutable, cryptographically-signed ledger
+Recorded actions can be:
+
+- **Verified** against a hash-chained ledger, with optional event signatures
 - **Ordered** with Hybrid Logical Clocks (causal, deterministic, globally consistent)
 - **Replayable** — rebuild exact state at any point in history
 - **Reversible** — rewind the ledger to any prior sequence point

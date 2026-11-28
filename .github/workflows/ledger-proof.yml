@@ -1,0 +1,20 @@
+name: Lean ledger proof
+on:
+  push:
+    branches: [main]
+    paths: ['spec/korg-ledger-v1/**', 'crates/korg-ledger/**', '.github/workflows/ledger-proof.yml']
+  pull_request:
+    paths: ['spec/korg-ledger-v1/**', 'crates/korg-ledger/**', '.github/workflows/ledger-proof.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean version manager
+        run: sudo apt-get update && sudo apt-get install -y elan
+      - name: Check the ledger model with the pinned Lean toolchain
+        working-directory: spec/korg-ledger-v1/lean
+        run: lean -DwarningAsError=true Ledger.lean
