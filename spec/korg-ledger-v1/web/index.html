@@ -400,7 +400,7 @@ function render(rows, s) {
       : r.sig === "unverified" ? '<span class="sig">⚿ signed (no key)</span>' : '<span class="sig"></span>';
     const statusTxt = r.ok ? "verified" : (!r.hashOk ? "content tampered" : "chain broken");
     el.innerHTML = `
-      <span class="seq">seq <b>${r.e.seq_id ?? "?"}</b></span>
+      <span class="seq">seq <b>${escapeHtml(r.e.seq_id ?? "?")}</b></span>
       <span class="tool">${escapeHtml(name)}${detail ? `<small>${escapeHtml(detail)}</small>` : ""}</span>
       <span class="status">${r.ok ? ICONS.ok : ICONS.bad} ${statusTxt} ${sigTxt}</span>`;
     chain.appendChild(el);
@@ -425,13 +425,21 @@ drop.addEventListener("drop", async (e) => {
 
 async function loadExample(which) {
   const map = { session: "session.jsonl", tampered: "tampered.jsonl", signed: "signed.jsonl" };
-  const txt = await (await fetch("samples/" + map[which])).text();
+  if (!Object.hasOwn(map, which)) return;
+  const response = await fetch("samples/" + map[which]);
+  if (!response.ok) throw new Error("Could not load the example journal.");
+  const txt = await response.text();
   $("input").value = txt.trim();
   $("anchors").value = "";
   $("pubkey").value = which === "signed" ? (await (await fetch("samples/signed.pubkey")).text()).trim() : "";
-  run();
+  await run();
 }
-document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => loadExample(c.dataset.ex)));
+function showExample(which) {
+  loadExample(which).catch((error) => { $("err").textContent = error.message; $("err").hidden = false; });
+}
+document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => showExample(c.dataset.ex)));
+const example = new URLSearchParams(location.search).get("example");
+if (example) showExample(example);
 </script>
 </body>
 </html>
