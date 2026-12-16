@@ -23,7 +23,7 @@ classifiers     = [
     "Topic :: Communications :: Chat",
 ]
 # korg_bridge is the in-process Rust WAL adapter built by maturin in the
-# Korg workspace. Install with:  pip install -e ../Korg/crates/korg-bridge
+# Korg workspace. Install with:  pip install -e ../../crates/korg-bridge
 # Anthropic SDK is optional — KorgChat works in --mock mode without it.
 dependencies = [
     "korg_bridge>=0.3.2,<0.4.0",

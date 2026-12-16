@@ -30,12 +30,13 @@ After the conversation ends, the ledger can be:
 ## Install
 
 ```bash
-# 1. Install korg-bridge from the Korg workspace
-cd /path/to/Korg/crates/korg-bridge
+# From the root of the korg repo.
+# 1. Install korg-bridge
+cd crates/korg-bridge
 maturin develop
 
 # 2. Install korgchat
-cd /path/to/KorgChat
+cd ../../apps/korgchat
 pip install -e .
 
 # 3. (optional) Anthropic SDK for live LLM mode

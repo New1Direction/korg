@@ -22,11 +22,11 @@ Korg: pages turn forward / each entry signed by the past / time leaves no escape
 
 ```bash
 # 1. 从 Korg 工作区安装 korg-bridge
-cd /path/to/Korg/crates/korg-bridge
+cd crates/korg-bridge
 maturin develop
 
 # 2. 安装 korgchat
-cd /path/to/KorgChat
+cd ../../apps/korgchat
 pip install -e .
 
 # 3.(可选)实时 LLM 模式所需的 Anthropic SDK

@@ -235,6 +235,8 @@ maturin develop  # builds the PyO3 extension into the active venv
 python3 -c "import korg_bridge; print(korg_bridge.__version__)"
 ```
 
+[korgchat](apps/korgchat/), a chat app that records every turn through this bridge, lives in `apps/korgchat`.
+
 ### Run your first campaign
 
 ```bash
