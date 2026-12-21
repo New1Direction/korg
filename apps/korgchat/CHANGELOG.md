@@ -80,12 +80,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Modes: `--mock` (deterministic, no API key) and live Anthropic.
 - Causal chain follows spec §2a: `llm_inference` triggered_by always points to the prior `llm_inference`, not at intervening tool calls.
 
-[Unreleased]: https://github.com/New1Direction/korgchat/compare/v0.5.3...HEAD
-[0.5.3]: https://github.com/New1Direction/korgchat/releases/tag/v0.5.3
-[0.5.2]: https://github.com/New1Direction/korgchat/releases/tag/v0.5.2
-[0.5.1]: https://github.com/New1Direction/korgchat/releases/tag/v0.5.1
-[0.5.0]: https://github.com/New1Direction/korgchat/releases/tag/v0.5.0
-[0.4.3]: https://github.com/New1Direction/korgchat/releases/tag/v0.4.3
-[0.4.2]: https://github.com/New1Direction/korgchat/releases/tag/v0.4.2
-[0.4.1]: https://github.com/New1Direction/korgchat/releases/tag/v0.4.1
-[0.4.0]: https://github.com/New1Direction/korgchat/releases/tag/v0.4.0
+Versions up to 0.5.3 were released from the former standalone `korgchat` repository. That repository now lives here as `apps/korgchat`, and its old release pages no longer exist.
+
+[Unreleased]: https://github.com/New1Direction/korg/commits/main/apps/korgchat
