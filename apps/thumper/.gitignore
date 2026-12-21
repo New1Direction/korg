@@ -1,0 +1,42 @@
+# Root workspace ignores
+
+# Rust
+**/target/
+**/*.rs.bk
+**/Cargo.lock
+
+# Python
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/.pytest_cache/
+**/.hypothesis/
+**/build/
+**/*.egg-info/
+**/.eggs/
+
+# IDE / editors
+.idea/
+.vscode/
+*.swp
+*~
+
+# macOS
+.DS_Store
+
+# api-anything specific
+**/.api-anything/
+**/api-anything-registry.json
+**/*.log
+
+# Generated artifacts
+**/generated/
+**/out/
+**/dist/
+
+# Environment
+.env
+.env.local
+
+# External project cloned for reference, not part of thumper
+antigravity-awesome-skills/
