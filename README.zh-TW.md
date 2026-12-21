@@ -74,7 +74,7 @@ python -m thump --help
 
 - [**korgex**](https://github.com/New1Direction/korgex) —— 跑在 thumper 之上的自主編程代理
 - [**korg**](https://github.com/New1Direction/korg) —— 記錄每個代理決策的、按因果排序的事件帳本;兩者一同部署時,thumper 的事件會匯入 korg 的帳本
-- [**korgchat**](https://github.com/New1Direction/korgchat) —— 建立在同一本帳本上的聊天產品
+- [**korgchat**](https://github.com/New1Direction/korg/tree/main/apps/korgchat) —— 建立在同一本帳本上的聊天產品
 
 ---
 

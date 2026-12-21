@@ -74,7 +74,7 @@ python -m thump --help
 
 - [**korgex**](https://github.com/New1Direction/korgex) —— 跑在 thumper 之上的自主编程智能体
 - [**korg**](https://github.com/New1Direction/korg) —— 记录每个智能体决策的、按因果排序的事件账本;两者一同部署时,thumper 的事件会汇入 korg 的账本
-- [**korgchat**](https://github.com/New1Direction/korgchat) —— 建立在同一本账本上的聊天产品
+- [**korgchat**](https://github.com/New1Direction/korg/tree/main/apps/korgchat) —— 建立在同一本账本上的聊天产品
 
 ---
 

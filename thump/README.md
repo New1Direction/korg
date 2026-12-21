@@ -26,8 +26,8 @@ It is designed to be used from:
 
 ```bash
 git clone https://github.com/New1Direction/thumper.git
-cd thumper/thump   # or pip install -e . from the thump/ directory
-pip install -e .
+cd thumper
+python -m pip install -e .
 ```
 
 Or run directly:

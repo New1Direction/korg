@@ -76,7 +76,7 @@ For deep details on each piece, see [`thumper/README.md`](thumper/README.md) (Ru
 
 - [**korgex**](https://github.com/New1Direction/korgex) — the autonomous coding agent that runs on top of thumper
 - [**korg**](https://github.com/New1Direction/korg) — the causally-ordered event ledger that records every agent decision; thumper events feed into korg's journal when both are deployed together
-- [**korgchat**](https://github.com/New1Direction/korgchat) — the chat product built on the same ledger
+- [**korgchat**](https://github.com/New1Direction/korg/tree/main/apps/korgchat) — the chat product built on the same ledger
 
 ---
 
