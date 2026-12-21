@@ -14,8 +14,8 @@ it feeds, capturing:
 
 and is causally linked: user_prompt → context_injection → llm_inference.
 
-These tests run without `fastembed` by relying on substring-mode
-auto-context (overlapping query terms), so they're deterministic in CI.
+These tests exercise substring recall even when FastEmbed is installed.
+The semantic recall tests cover model scores separately.
 The original-prompt-pristine invariant from test_auto_context.py still
 holds — the user_prompt event is untouched; the injected context is a
 *separate, first-class* event.
@@ -24,12 +24,20 @@ holds — the user_prompt event is untouched; the injected context is a
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
 from korgchat import ChatSession, MockResponder, Reply
 from korgchat.context import AutoContextEngine
+
+
+@pytest.fixture(autouse=True)
+def substring_recall(monkeypatch):
+    # Disjoint terms can still be semantically related. Exercise the real
+    # fallback for this module and let pytest restore FastEmbed afterwards.
+    monkeypatch.setitem(sys.modules, "fastembed", None)
 
 
 @pytest.fixture
@@ -92,7 +100,7 @@ def test_send_emits_context_injection_event(tmp_journal):
         auto_context=True,
     )
     # Seed a prior turn whose prompt is a term-superset of the next one,
-    # so AND-substring recall (no fastembed in CI) fires deterministically.
+    # so AND-substring recall fires deterministically.
     s.send("rust borrow checker explainer please")
     # Every term of this prompt appears in the seeded one → recall fires.
     s.send("rust borrow checker please")
@@ -106,6 +114,7 @@ def test_send_emits_context_injection_event(tmp_journal):
     result = ev["result"]
     # Recall query = the user's (original) prompt that triggered injection.
     assert args["query"] == "rust borrow checker please"
+    assert args["recall_mode"] == "substring"
     # The preamble text the model actually saw is captured.
     assert "Relevant prior conversation" in result["preamble"]
     # Matched seq_ids + scores are recorded.

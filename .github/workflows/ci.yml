@@ -11,6 +11,36 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  korgchat:
+    name: KorgChat
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            apps/korgchat/pyproject.toml
+            crates/korg-bridge/pyproject.toml
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install the workspace bridge and KorgChat test dependencies
+        run: python -m pip install ./crates/korg-bridge './apps/korgchat[dev,anthropic,semantic]'
+      - name: Cache the semantic recall model
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/fastembed
+          key: ${{ runner.os }}-korgchat-model-${{ hashFiles('apps/korgchat/src/korgchat/embeddings.py', 'apps/korgchat/pyproject.toml') }}
+      - name: Run KorgChat tests
+        env:
+          FASTEMBED_CACHE_PATH: ${{ runner.temp }}/fastembed
+        run: python -m pytest -q -rs apps/korgchat/tests
+
   build:
     name: Build & Test
     runs-on: ubuntu-latest
