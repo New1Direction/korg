@@ -2191,7 +2191,7 @@ korg-ingest-claude <span class="key">--tail</span> &amp;</code></pre>
         <li><a href="https://github.com/New1Direction/korg">korg</a></li>
         <li><a href="https://github.com/New1Direction/korgex">korgex</a></li>
         <li><a href="https://github.com/New1Direction/korg/tree/main/apps/korgchat">korgchat</a></li>
-        <li><a href="https://github.com/New1Direction/thumper">thumper</a></li>
+        <li><a href="https://github.com/New1Direction/korg/tree/main/apps/thumper">thumper</a></li>
       </ul>
     </div>
     <div class="col">

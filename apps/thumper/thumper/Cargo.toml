@@ -79,3 +79,7 @@ path = "src/lib.rs"
 [[bin]]
 name = "thump"
 path = "src/main.rs"
+
+# This crate lives inside the korg repository but builds on its own,
+# with its own lockfile and toolchain. The empty table keeps it out of korg's workspace.
+[workspace]

@@ -42,6 +42,8 @@ keywords = ["ai", "agents", "verifiable", "tamper-evident", "ledger"]
 categories = ["command-line-utilities", "development-tools", "asynchronous"]
 readme = "README.md"
 exclude = [
+    # Sibling project kept in this repository, not part of the korg crate
+    "apps/thumper/**",
     # Private knowledge base / research
     "wiki/**",
     "sources/**",

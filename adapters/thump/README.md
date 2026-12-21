@@ -1,6 +1,6 @@
 # Thump adapter
 
-[Thumper](https://github.com/New1Direction/thumper/tree/v0.2.0/thump) maintains the Python harness used to run Bun commands and stream structured events. Korg uses its released implementation. The Rust execution runtime remains in [korg-runtime](../../crates/korg-runtime/src/execution/).
+[Thumper](https://github.com/New1Direction/korg/tree/c2adf65ba989410b29a3f8cf9de89f953cd4c799/thump) maintains the Python harness used to run Bun commands and stream structured events. Korg uses its released implementation. The Rust execution runtime remains in [korg-runtime](../../crates/korg-runtime/src/execution/).
 
 ## Install the optional Python adapter
 
@@ -20,4 +20,4 @@ python -m pip wheel -r adapters/thump/requirements.txt --wheel-dir wheels
 python -m pip install --no-index --find-links wheels thump==0.2.0
 ```
 
-When updating the revision, compare the structured event output with the [runtime types](../../crates/korg-runtime/src/execution/events.rs) and run the [upstream tests](https://github.com/New1Direction/thumper/tree/v0.2.0/tests).
+When updating the revision, compare the structured event output with the [runtime types](../../crates/korg-runtime/src/execution/events.rs) and run the [upstream tests](https://github.com/New1Direction/korg/tree/c2adf65ba989410b29a3f8cf9de89f953cd4c799/tests).
